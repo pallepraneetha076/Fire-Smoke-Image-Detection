@@ -10,11 +10,7 @@ import cv2
 
 from PIL import Image, UnidentifiedImageError
 
-from streamlit_webrtc import (
-    webrtc_streamer,
-    WebRtcMode,
-    VideoProcessorBase
-)
+
 
 
 # =========================================================
@@ -545,174 +541,6 @@ def generate_gradcam(image_array, predicted_index):
 
 
 # =========================================================
-# LIVE WEBCAM VIDEO PROCESSOR
-# =========================================================
-
-class FireSmokeVideoProcessor(VideoProcessorBase):
-
-    def __init__(self):
-
-        self.frame_count = 0
-        self.last_class = "Waiting for camera..."
-        self.last_confidence = 0.0
-        self.last_error = None
-
-        self.lock = threading.Lock()
-
-    def recv(self, frame):
-
-        # Convert incoming video frame to BGR format.
-        image = frame.to_ndarray(format="bgr24")
-
-        self.frame_count += 1
-
-        # Run AI inference every fifth frame.
-        if self.frame_count % 5 == 0:
-
-            try:
-                # Convert BGR to RGB.
-                rgb_image = cv2.cvtColor(
-                    image,
-                    cv2.COLOR_BGR2RGB
-                )
-
-                # Resize to model input dimensions.
-                resized_image = cv2.resize(
-                    rgb_image,
-                    IMG_SIZE
-                )
-
-                image_array = np.asarray(
-                    resized_image,
-                    dtype=np.float32
-                )
-
-                image_array = np.expand_dims(
-                    image_array,
-                    axis=0
-                )
-
-                # Run model inference.
-                with MODEL_LOCK:
-                    predictions = model(
-                        image_array,
-                        training=False
-                    )
-
-                probabilities = np.asarray(
-                    predictions[0]
-                )
-
-                if (
-                    probabilities.size == len(CLASS_NAMES)
-                    and np.all(np.isfinite(probabilities))
-                ):
-
-                    predicted_index = int(
-                        np.argmax(probabilities)
-                    )
-
-                    predicted_class = CLASS_NAMES[
-                        predicted_index
-                    ]
-
-                    confidence = float(
-                        probabilities[predicted_index] * 100
-                    )
-
-                    with self.lock:
-                        self.last_class = predicted_class
-                        self.last_confidence = confidence
-                        self.last_error = None
-
-                else:
-                    with self.lock:
-                        self.last_error = "Invalid model prediction"
-
-            except Exception as error:
-                with self.lock:
-                    self.last_error = str(error)
-
-        # Read the latest prediction safely.
-        with self.lock:
-            predicted_class = self.last_class
-            confidence = self.last_confidence
-            error_message = self.last_error
-
-        # Select display colour.
-        if predicted_class == "Fire":
-            display_color = (0, 0, 255)
-            label = "FIRE DETECTED"
-
-        elif predicted_class == "Smoke":
-            display_color = (0, 165, 255)
-            label = "SMOKE DETECTED"
-
-        elif predicted_class == "Neutral":
-            display_color = (0, 200, 0)
-            label = "NEUTRAL SCENE"
-
-        else:
-            display_color = (255, 255, 255)
-            label = predicted_class
-
-        # Display prediction on webcam frame.
-        cv2.rectangle(
-            image,
-            (10, 10),
-            (image.shape[1] - 10, 90),
-            (6, 19, 38),
-            -1
-        )
-
-        cv2.putText(
-            image,
-            label,
-            (25, 45),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.9,
-            display_color,
-            2,
-            cv2.LINE_AA
-        )
-
-        if predicted_class in CLASS_NAMES:
-
-            confidence_text = (
-                f"Confidence: {confidence:.2f}%"
-            )
-
-            cv2.putText(
-                image,
-                confidence_text,
-                (25, 75),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.6,
-                (255, 255, 255),
-                2,
-                cv2.LINE_AA
-            )
-
-        if error_message:
-
-            cv2.putText(
-                image,
-                "Prediction error - check server logs",
-                (20, image.shape[0] - 25),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.55,
-                (0, 0, 255),
-                2,
-                cv2.LINE_AA
-            )
-
-        return type(frame).from_ndarray(
-            image,
-            format="bgr24"
-        )
-
-
-# =========================================================
 # IMAGE UPLOAD SECTION
 # =========================================================
 
@@ -865,58 +693,6 @@ if uploaded_file is not None:
 
 
 # =========================================================
-# LIVE WEBCAM DETECTION SECTION
-# =========================================================
-
-st.markdown("---")
-
-st.subheader("🎥 Live Webcam Detection")
-
-st.write(
-    "Start your camera to perform continuous Fire, Smoke, "
-    "and Neutral scene classification."
-)
-
-st.info(
-    "Allow camera permission in your browser when prompted. "
-    "AI predictions are updated periodically to reduce CPU usage."
-)
-
-webrtc_ctx = webrtc_streamer(
-    key="fire-smoke-live-detection",
-    mode=WebRtcMode.SENDRECV,
-    video_processor_factory=FireSmokeVideoProcessor,
-    rtc_configuration={
-        "iceServers": [
-            {
-                "urls": [
-                    "stun:stun.l.google.com:19302"
-                ]
-            }
-        ]
-    },
-    media_stream_constraints={
-        "video": True,
-        "audio": False
-    },
-    async_processing=True
-)
-
-if webrtc_ctx.state.playing:
-
-    st.success(
-        "🟢 Webcam is running. Analysing live video frames."
-    )
-
-else:
-
-    st.caption(
-        "Click START to activate webcam detection. "
-        "Click STOP to end the session."
-    )
-
-
-# =========================================================
 # FIRE SAFETY WARNING
 # =========================================================
 
@@ -961,7 +737,7 @@ st.markdown("---")
 
 st.caption(
     "Fire and Smoke Detection Using Deep Learning | "
-    "VGG16 Transfer Learning | Grad-CAM | Live Webcam | Streamlit"
+    "VGG16 Transfer Learning | Grad-CAM | Streamlit"
 )
 
 st.caption(
