@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+fire_smoke_detection_model.keras
+*.download
+.streamlit/secrets.toml
