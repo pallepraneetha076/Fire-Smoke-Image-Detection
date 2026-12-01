@@ -1,7 +1,10 @@
 import streamlit as st
-
-st.set_page_config(page_title="Deployment Test")
+import tensorflow as tf
 
 st.title("Fire and Smoke Detection")
-st.success("Streamlit deployment is working!")
-st.write("This is a basic deployment test.")
+
+st.success("Streamlit is working!")
+
+st.write("TensorFlow Version:", tf.__version__)
+
+st.success("TensorFlow imported successfully!")
